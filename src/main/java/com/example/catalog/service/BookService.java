@@ -23,12 +23,13 @@ public class BookService {
     public BookResponseDTO get(Long id) {
         Book book = books.get(id);
         if (book == null) {
-            return null; // En la Entrega 5 lanzaremos una excepción propia aquí
+            throw new BookNotFoundException("Libro no encontrado con el ID: " + id);
         }
         return toResponseDTO(book);
     }
 
     public BookResponseDTO create(BookRequestDTO request) {
+        validate(request);
         Long newId = idGenerator.getAndIncrement();
         Book book = new Book(newId, request.isbn(), request.title(), request.author(), request.year());
         books.put(newId, book);
@@ -36,19 +37,32 @@ public class BookService {
     }
 
     public BookResponseDTO update(Long id, BookRequestDTO request) {
+        validate(request);
         Book book = books.get(id);
-        if (book != null) {
-            book.setIsbn(request.isbn());
-            book.setTitle(request.title());
-            book.setAuthor(request.author());
-            book.setYear(request.year());
-            return toResponseDTO(book);
+        if (book == null) {
+            throw new BookNotFoundException("Libro no encontrado con el ID: " + id);
         }
-        return null;
+        book.setIsbn(request.isbn());
+        book.setTitle(request.title());
+        book.setAuthor(request.author());
+        book.setYear(request.year());
+        return toResponseDTO(book);
     }
 
     public void delete(Long id) {
-        books.remove(id);
+        if (books.remove(id) == null) {
+            throw new BookNotFoundException("Libro no encontrado con el ID: " + id);
+        }
+    }
+
+    private void validate(BookRequestDTO request) {
+        if (request == null
+                || request.isbn() == null || request.isbn().isBlank()
+                || request.title() == null || request.title().isBlank()
+                || request.author() == null || request.author().isBlank()
+                || request.year() < 0) {
+            throw new InvalidBookException("Datos del libro invalidos");
+        }
     }
 
     private BookResponseDTO toResponseDTO(Book book) {

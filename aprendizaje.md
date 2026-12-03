@@ -141,3 +141,30 @@ creado.
   - Creación de la capa de servicio y refactorización conjunta del controlador para aplicar la inyección de dependencias por constructor.
   - Revisión del código para entender cómo se delegan las responsabilidades entre Controller y Service.
   - Siguiente paso: Activar la Entrega 5.
+
+---
+
+## Entrega 5
+
+- **Comportamiento que añadimos o contrato que evolucionamos**:
+  Incorporamos el manejo explícito de errores de negocio mediante excepciones propias (`BookNotFoundException` e `InvalidBookException`). Cuando se consulta, actualiza o borra un libro que no existe, la API responde `404 Not Found`. Cuando se envían datos inválidos al crear o modificar un libro, responde `400 Bad Request`.
+
+- **Test y rojo observado (distinguir compilación/configuración de comportamiento)**:
+  - *Compilación:* El proyecto compilaba correctamente porque las clases `BookNotFoundException` e `InvalidBookException` ya estaban definidas en el paquete `service`.
+  - *Comportamiento:* Al activar la Entrega 5 (`java classroom/ActivarEntrega.java 5`) y lanzar `./mvnw test`, los tests de `BookCheckpoint05Test` fallaron (rojo) porque las excepciones lanzadas desde el servicio no estaban capturadas ni traducidas en el controlador, provocando errores internos (`500`) en lugar de devolver los códigos `404` y `400` esperados.
+
+- **Cambio mínimo y resultado verde**:
+  - Actualizamos `BookService` para lanzar `BookNotFoundException` en `get`, `update` y `delete` cuando el `id` no existe en el mapa (eliminando los retornos `null`), y `InvalidBookException` en `create` y `update` si algún campo obligatorio está vacío o el año es negativo.
+  - Añadimos manejadores locales con `@ExceptionHandler` dentro de `BookController` para traducir `BookNotFoundException` a `404 Not Found` e `InvalidBookException` a `400 Bad Request`.
+  - Ejecutamos `./mvnw test` y los tests de la entrega pasaron a verde.
+
+- **Refactorización**:
+  Eliminamos las comprobaciones manuales de `if (book == null)` que quedaban en `getOne` y `update` dentro de `BookController`, dejando que el flujo de excepciones gestione los casos de error de forma limpia.
+
+- **Decisiones sobre capas y contrato HTTP**:
+  - **Excepciones de dominio en el servicio:** `BookService` sigue sin conocer el protocolo HTTP; únicamente detecta reglas de negocio incumplidas y lanza excepciones propias (`RuntimeException`).
+  - **Traducción HTTP en el controlador:** `BookController` mantiene la responsabilidad de traducir esas excepciones al código de estado HTTP correspondiente (`404` o `400`) mediante mapeo local, paso previo a centralizarlo en un `@RestControllerAdvice` global.
+
+- **Contribuciones, revisión y siguiente paso**:
+  - Implementación del lanzamiento de excepciones en `BookService`, mapeo local en `BookController`, verificación de los tests y redacción de esta entrega.
+  - Siguiente paso: Activar la **Entrega 6** (`java classroom/ActivarEntrega.java 6`) para extraer los manejadores locales a un `@RestControllerAdvice` global (`GlobalExceptionHandler`), añadir Bean Validation (`@Valid`) y devolver un cuerpo de error JSON uniforme (`error`, `message`, `timestamp`).
