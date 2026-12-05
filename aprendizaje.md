@@ -142,6 +142,7 @@ creado.
   - Revisión del código para entender cómo se delegan las responsabilidades entre Controller y Service.
   - Siguiente paso: Activar la Entrega 5.
 
+
 ---
 
 ## Entrega 5
@@ -168,3 +169,32 @@ creado.
 - **Contribuciones, revisión y siguiente paso**:
   - Implementación del lanzamiento de excepciones en `BookService`, mapeo local en `BookController`, verificación de los tests y redacción de esta entrega.
   - Siguiente paso: Activar la **Entrega 6** (`java classroom/ActivarEntrega.java 6`) para extraer los manejadores locales a un `@RestControllerAdvice` global (`GlobalExceptionHandler`), añadir Bean Validation (`@Valid`) y devolver un cuerpo de error JSON uniforme (`error`, `message`, `timestamp`).
+
+---
+
+## Entrega 6
+
+- **Comportamiento que añadimos o contrato que evolucionamos**:
+  Validamos automáticamente los datos que llegan a la API con `@Valid` y sacamos todo el control de errores a una clase global (`GlobalExceptionHandler`). Ahora, cuando algo falla (un campo vacío, un libro que no existe, un JSON mal escrito o un fallo inesperado del servidor), la API responde siempre con un JSON ordenado que lleva `timestamp`, `status`, `error` (`VALIDATION_ERROR`, `NOT_FOUND`, `BAD_REQUEST` o `INTERNAL_ERROR`) y `message`, sin mostrar detalles internos del código si hay un error `500`.
+
+- **Test y rojo observado (distinguir compilación/configuración de comportamiento)**:
+  - *Compilación/Configuración:* Comprobamos que `spring-boot-starter-validation` estuviera en el `pom.xml` y revisamos la sintaxis de `GlobalExceptionHandler` para que compilara bien.
+  - *Comportamiento:* Al activar la Entrega 6 (`java classroom/ActivarEntrega.java 6`) y lanzar `./mvnw test`, los tests de `BookCheckpoint06Test` fallaron porque nuestras respuestas de error todavía no devolvían el JSON con los códigos exactos que pedía el test (`VALIDATION_ERROR`, `NOT_FOUND`, `BAD_REQUEST`), ni controlaban los JSON mal escritos o los errores inesperados (`500`) con el mensaje `"Unexpected error"`.
+
+- **Cambio mínimo y resultado verde**:
+  - Pusimos `@NotBlank` (en `isbn`, `title` y `author`) y `@Min(1)` (en `year`) en el récord `BookRequestDTO`.
+  - Añadimos `@Valid` junto a `@RequestBody` en los métodos `create` y `update` de `BookController` y borramos los `@ExceptionHandler` locales de la entrega anterior.
+  - Creamos `GlobalExceptionHandler` con `@RestControllerAdvice` para capturar `BookNotFoundException` (`404` / `NOT_FOUND`), `InvalidBookException` (`400` / `BAD_REQUEST`), `MethodArgumentNotValidException` (`400` / `VALIDATION_ERROR`), `HttpMessageNotReadableException` (`400` / `BAD_REQUEST`) y `Exception` (`500` / `INTERNAL_ERROR` con mensaje `"Unexpected error"`).
+  - Volvimos a ejecutar `./mvnw test` y pasaron todos los tests en verde (`BUILD SUCCESS`).
+
+- **Refactorización**:
+  Creamos un método privado auxiliar `buildErrorResponse(...)` dentro de `GlobalExceptionHandler` para montar el mapa JSON del error en un único sitio y no repetir el mismo código en cada `@ExceptionHandler`.
+
+- **Decisiones sobre capas y contrato HTTP**:
+  - **Validar antes de entrar al servicio:** Con `@Valid` filtramos los datos mal rellenados directamente en la entrada del controlador, sin molestar a `BookService` si ya sabemos que los datos vienen mal.
+  - **Controlador más limpio:** Al llevar los errores a `@RestControllerAdvice`, `BookController` se queda solo con los casos en los que todo va bien (`200`, `201` y `204`).
+  - **Respuestas de error uniformes y seguras:** Devolver siempre la misma estructura JSON facilita que quien consuma la API entienda qué ha fallado, y capturar `Exception` evita filtrar errores internos del servidor en los `500`.
+
+- **Contribuciones, revisión y siguiente paso**:
+  - Añadido de validaciones en `BookRequestDTO`, creación de `GlobalExceptionHandler`, limpieza de `BookController`, comprobación de tests y redacción final del registro de aprendizaje.
+  - Siguiente paso: Repasar que toda la documentación (`README.md`, `declaracion-uso-ia.md`) esté al día y hacer la entrega final del proyecto.
